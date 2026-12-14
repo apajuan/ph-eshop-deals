@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PH eShop deals</title>
+<meta name="claude:search" content="A browser for the Philippine Nintendo eShop catalogue that can filter games by sale and sort them by popularity, discount, price or sale end date. Game cards show the peso price, the sale price, the discount and when the sale ends, in a grid under a blue header with search and filter controls. Similar to a game deals tracker or price comparison list.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f5f8,#111216);--card:light-dark(#fff,#1b1c22);--ink:light-dark(#15161a,#f1f2f5);
+--muted:light-dark(#5b5f6b,#a2a6b3);--line:light-dark(#e2e4ea,#2c2e36);
+--band:#2340ff;--bandInk:#fff;--tag:#e8ff3a;--tagInk:#15161a;--warn:light-dark(#c4291c,#ff7a6b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+a{color:inherit}
+header{background:var(--band);color:var(--bandInk);padding:clamp(24px,4vw,44px) max(4vw,16px) 20px}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
+.sub{margin:0;opacity:.9;max-width:60ch}
+.stats{display:flex;flex-wrap:wrap;gap:8px 28px;margin:18px 0 0}
+.stats b{display:block;font-size:clamp(24px,3.4vw,34px);line-height:1.1}
+.stats span{font-size:14px;opacity:.85}
+form{position:sticky;top:0;z-index:5;background:var(--band);padding:12px max(4vw,16px);box-shadow:0 6px 16px -12px #0008}
+.controls{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.row2{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;color:var(--bandInk)}
+label{display:grid;gap:4px;font-size:13px;color:var(--bandInk)}
+input[type=search],select{font:inherit;font-size:16px;height:44px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:#15161a;width:100%}
+select{padding-right:8px}
+input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
+.seg{display:inline-flex;background:#ffffff26;border-radius:10px;padding:3px}
+.seg button{font:inherit;font-size:15px;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--bandInk);cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:#15161a;font-weight:600}
+.check{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
+.check input{width:22px;height:22px;accent-color:var(--tag);margin:0}
+.btn{font:inherit;font-size:15px;min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #ffffff66;background:none;color:var(--bandInk);cursor:pointer}
+main{padding:18px max(4vw,16px) 40px}
+.count{color:var(--muted);margin:0 0 14px;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;text-decoration:none}
+.card:hover{border-color:var(--muted)}
+.art{position:relative;aspect-ratio:16/9;display:grid;place-items:center;padding:12px;color:#fff;text-align:center;font-weight:600;font-size:15px;line-height:1.2;text-shadow:0 1px 3px #0009}
+.art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.off{position:absolute;top:10px;left:10px;background:var(--tag);color:var(--tagInk);font-weight:700;font-size:15px;padding:3px 9px;border-radius:8px;text-shadow:none}
+.pop{position:absolute;top:10px;right:10px;background:#15161acc;color:#fff;font-size:13px;padding:3px 8px;border-radius:8px;text-shadow:none}
+.body{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
+.title{font-weight:600;font-size:16px;line-height:1.25;margin:0}
+.meta{font-size:13px;color:var(--muted);margin:0}
+.price{margin-top:auto;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.now{font-size:21px;font-weight:700}
+.was{color:var(--muted);text-decoration:line-through;font-size:14px}
+.ends{font-size:13px;color:var(--muted);margin:0}
+.ends.soon{color:var(--warn);font-weight:600}
+.more{display:block;margin:24px auto 0;font:inherit;font-size:16px;min-height:48px;padding:0 26px;border-radius:12px;border:0;background:var(--band);color:#fff;cursor:pointer}
+.empty,.loading{padding:48px 0;text-align:center;color:var(--muted)}
+.bar{height:8px;max-width:320px;margin:14px auto 0;border-radius:4px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--band)}
+footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:var(--muted);font-size:14px}
+footer p{max-width:75ch;margin:0 0 8px}
+@media(max-width:900px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .q{grid-column:1/-1}}
+@media(max-width:600px){form{position:static}.grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>PH eShop deals</h1>
+    <p class="sub">Every game in the Philippine Nintendo eShop, with the filters the store leaves out: on sale only, sorted by popularity, by discount, or by sale end date.</p>
+    <div class="stats" id="stats"><div><b>…</b><span>loading the catalogue</span></div></div>
+  </div>
+</header>
+
+<form id="f" role="search">
+  <div class="wrap">
+    <div class="controls">
+      <label class="q">Search games or publishers<input id="q" type="search" placeholder="e.g. Zelda, LEGO, Capcom" autocomplete="off"></label>
+      <label>Sort by
+        <select id="sort">
+          <option value="pop">Most popular</option>
+          <option value="off">Biggest discount</option>
+          <option value="price">Lowest price</option>
+          <option value="ends">Sale ends soonest</option>
+          <option value="new">Newest release</option>
+          <option value="az">Title A–Z</option>
+        </select>
+      </label>
+      <label>Minimum discount
+        <select id="min">
+          <option value="0">Any</option><option value="25">25% or more</option><option value="50">50% or more</option><option value="70">70% or more</option><option value="90">90% or more</option>
+        </select>
+      </label>
+      <label>Max price
+        <select id="max">
+          <option value="">Any</option><option value="0">Free</option><option value="250">₱250</option><option value="500">₱500</option><option value="1000">₱1,000</option><option value="2000">₱2,000</option>
+        </select>
+      </label>
+      <label>Genre<select id="genre"><option value="">All genres</option></select></label>
+    </div>
+    <div class="row2">
+      <label class="check"><input id="sale" type="checkbox" checked> On sale only</label>
+      <div class="seg" id="plat" role="group" aria-label="Platform">
+        <button type="button" data-v="" aria-pressed="true">All</button>
+        <button type="button" data-v="Switch 2" aria-pressed="false">Switch 2</button>
+        <button type="button" data-v="Switch" aria-pressed="false">Switch</button>
+      </div>
+      <label class="check"><input id="ranked" type="checkbox"> Only games with a popularity rank</label>
+      <button type="button" class="btn" id="reset">Reset filters</button>
+      <button type="button" class="btn" id="refresh" hidden>Refresh prices</button>
+    </div>
+  </div>
+</form>
+
+<main>
+  <div class="wrap">
+    <p class="count" id="count"></p>
+    <div id="list"><div class="loading">Loading games…<div class="bar"><i id="prog"></i></div><p id="bytes"></p></div></div>
+    <button class="more" id="more" type="button" hidden>Show more</button>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p id="asof"></p>
+    <p>Prices and sale dates come from the game list that Nintendo's Philippine website uses, so they match the store. Sale end times are Philippine time.</p>
+    <p>Popularity: the Philippine store doesn't publish a ranking, so each game is ranked by its downloads in Nintendo's European eShop and numbered within the PH catalogue (#1 is the most downloaded). Games with no match have no rank and sort last.</p>
+    <p>Unofficial tool, not made by Nintendo. Check the price in the eShop before you buy.</p>
+  </div>
+</footer>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const peso = n => n === 0 ? 'Free' : '₱' + Number(n).toLocaleString('en-PH', {maximumFractionDigits: 0});
+const PAGE = 48;
+const KEY = 'ph-eshop-deals-filters';
+const DEF = {q:'', sort:'pop', min:'0', max:'', genre:'', sale:true, plat:'', ranked:false};
+const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+
+let all = [], shown = PAGE, st = {...DEF};
+try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+
+const fmtDay = d => d.toLocaleDateString('en-PH', {month: 'short', day: 'numeric', timeZone: 'Asia/Manila'});
+function endsText(iso) {
+  if (!iso) return ['', false];
+  const end = new Date(iso), ms = end - Date.now();
+  if (ms <= 0) return ['Sale ended', true];
+  const h = ms / 36e5;
+  if (h < 48) return [`Ends in ${Math.max(1, Math.round(h))} h`, true];
+  const d = Math.ceil(h / 24);
+  return [`Ends ${fmtDay(end)} · ${d} day${d > 1 ? 's' : ''} left`, d <= 3];
+}
+
+function current(g) { return g.sale ?? g.price; }
+
+function filtered() {
+  const q = st.q.trim().toLowerCase(), min = +st.min, max = st.max === '' ? null : +st.max;
+  const r = all.filter(g =>
+    (!st.sale || g.sale != null) &&
+    (!st.plat || g.platform === st.plat) &&
+    (!st.genre || g.genres.includes(st.genre)) &&
+    (!st.ranked || g.pop != null) &&
+    (g.off >= min) &&
+    (max == null || current(g) <= max) &&
+    (!q || g.title.toLowerCase().includes(q) || g.maker.toLowerCase().includes(q)));
+  const big = 1e12, by = {
+    pop: (a, b) => (a.pop ?? big) - (b.pop ?? big),
+    off: (a, b) => b.off - a.off || (a.pop ?? big) - (b.pop ?? big),
+    price: (a, b) => current(a) - current(b) || (a.pop ?? big) - (b.pop ?? big),
+    ends: (a, b) => (a.saleEnd ? Date.parse(a.saleEnd) : big) - (b.saleEnd ? Date.parse(b.saleEnd) : big) || (a.pop ?? big) - (b.pop ?? big),
+    new: (a, b) => (b.released ? Date.parse(b.released) : 0) - (a.released ? Date.parse(a.released) : 0),
+    az: (a, b) => a.title.localeCompare(b.title),
+  };
+  return r.sort(by[st.sort] || by.pop);
+}
+
+function card(g) {
+  const c = g.colors.length ? g.colors : ['5b5f6b', '2c2e36'];
+  const bg = `linear-gradient(135deg,#${c[0]},#${c[1] || c[0]})`;
+  const [ends, soon] = endsText(g.saleEnd);
+  const img = g.img ? `<img src="https://img-eshop.cdn.nintendo.net/i/${esc(g.img)}.jpg?w=416&h=234" alt="" loading="lazy" onerror="this.remove()">` : '';
+  const meta = [g.platform, g.genres.slice(0, 2).join(', '), g.preorder ? 'Pre-order' : ''].filter(Boolean).join(' · ');
+  return `<a class="card" href="https://ec.nintendo.com/PH/en/titles/${esc(g.id)}" target="_blank" rel="noopener">
+    <div class="art" style="background:${esc(bg)}">${esc(g.title)}${img}
+      ${g.off ? `<span class="off">−${g.off}%</span>` : ''}
+      ${g.pop ? `<span class="pop">#${g.pop.toLocaleString()} popular</span>` : ''}
+    </div>
+    <div class="body">
+      <p class="title">${esc(g.title)}</p>
+      <p class="meta">${esc(meta)}</p>
+      <p class="meta">${esc(g.maker)}</p>
+      <div class="price"><span class="now">${peso(current(g))}</span>${g.sale != null ? `<span class="was">${peso(g.price)}</span>` : ''}</div>
+      ${ends ? `<p class="ends${soon ? ' soon' : ''}">${esc(ends)}</p>` : ''}
+    </div></a>`;
+}
+
+function render() {
+  const r = filtered();
+  $('count').textContent = `${r.length.toLocaleString()} game${r.length === 1 ? '' : 's'}` + (r.length > shown ? `, showing ${Math.min(shown, r.length)}` : '');
+  $('list').innerHTML = r.length
+    ? `<div class="grid">${r.slice(0, shown).map(card).join('')}</div>`
+    : `<div class="empty">No games match these filters.</div>`;
+  $('more').hidden = r.length <= shown;
+}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
+
+function syncControls() {
+  for (const k of ['q', 'sort', 'min', 'max', 'genre']) $(k).value = st[k];
+  $('sale').checked = st.sale; $('ranked').checked = st.ranked;
+  for (const b of $('plat').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === st.plat));
+}
+
+function update(patch) { Object.assign(st, patch); shown = PAGE; save(); render(); }
+
+function setup(d) {
+  all = d.games;
+  const genres = [...new Set(all.flatMap(g => g.genres))].sort();
+  $('genre').insertAdjacentHTML('beforeend', genres.map(g => `<option>${esc(g)}</option>`).join(''));
+  if (!genres.includes(st.genre)) st.genre = '';
+  const sale = all.filter(g => g.sale != null);
+  const best = sale.reduce((m, g) => Math.max(m, g.off), 0);
+  const stats = [
+    [sale.length.toLocaleString(), 'games on sale now'],
+    [sale.filter(g => g.off >= 50).length.toLocaleString(), 'at 50% off or more'],
+    [best + '%', 'biggest discount'],
+    [all.length.toLocaleString(), 'games in the PH store'],
+  ];
+  $('stats').innerHTML = stats.map(([b, s]) => `<div><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  const t = new Date(d.updated);
+  $('asof').textContent = `Prices as of ${t.toLocaleString('en-PH', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila'})} (Philippine time).` + (isLocal ? ' The tool refreshes them every 3 hours.' : ' This is a saved snapshot; run the local tool for live prices.');
+  syncControls();
+  render();
+}
+
+async function load(refresh) {
+  const res = await fetch('games.json' + (refresh ? '?refresh=1' : ''), {cache: 'no-store'});
+  if (!res.ok) throw new Error(await res.text());
+  const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), parts = [];
+  let got = 0;
+  for (;;) {
+    const {done, value} = await reader.read();
+    if (done) break;
+    parts.push(value); got += value.length;
+    if ($('bytes')) $('bytes').textContent = `${(got / 1048576).toFixed(1)} MB received`;
+    if (total && $('prog')) $('prog').style.width = Math.min(100, got / total * 100) + '%';
+  }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+
+$('f').addEventListener('submit', e => e.preventDefault());
+let tq;
+$('q').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => update({q: e.target.value}), 150); });
+for (const k of ['sort', 'min', 'max', 'genre']) $(k).addEventListener('change', e => update({[k]: e.target.value}));
+$('sale').addEventListener('change', e => update({sale: e.target.checked}));
+$('ranked').addEventListener('change', e => update({ranked: e.target.checked}));
+$('plat').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { update({plat: b.dataset.v}); syncControls(); } });
+$('reset').addEventListener('click', () => { st = {...DEF}; shown = PAGE; save(); syncControls(); render(); });
+$('more').addEventListener('click', () => { shown += PAGE; render(); });
+$('refresh').hidden = !isLocal;
+$('refresh').addEventListener('click', async () => {
+  const b = $('refresh'); b.disabled = true; b.textContent = 'Refreshing…';
+  try { const d = await load(true); $('genre').length = 1; setup(d); b.textContent = 'Refresh prices'; }
+  catch (err) { b.textContent = 'Refresh failed'; console.error(err); }
+  finally { b.disabled = false; }
+});
+
+load(false).then(setup).catch(err => {
+  $('list').innerHTML = `<div class="empty">Couldn't load the game list. ${esc(err.message)}</div>`;
+});
+}
+</script>
+</body>
+</html>
