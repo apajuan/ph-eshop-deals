@@ -32,3 +32,15 @@ This is an unofficial tool. Nintendo can change these services at any time, whic
 ## Why it runs on your computer
 
 Nintendo's servers don't allow other websites to read their data from a browser, so a page on its own can't load the prices. The script fetches the data and serves the page to you locally.
+
+## The public site
+
+`.github/workflows/pages.yml` rebuilds `games.json` and publishes the page to GitHub Pages every day at 01:20 Philippine time, just after sales change over. It also runs on every push to `main`, and you can start it by hand from the Actions tab ("Run workflow").
+
+The site is served at `eshopphdeals.<your domain>`. That needs:
+
+1. Settings → Pages → Build and deployment → Source: **GitHub Actions**.
+2. Settings → Pages → Custom domain: `eshopphdeals.<your domain>`, then tick "Enforce HTTPS" once it's offered.
+3. At your DNS provider, a CNAME record from `eshopphdeals` to `apajuan.github.io`.
+
+GitHub pauses scheduled workflows in a public repo after 60 days with no commits. If the prices stop updating, open the Actions tab and re-enable the workflow.

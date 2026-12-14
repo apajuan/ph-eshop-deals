@@ -1,0 +1,49 @@
+# Rebuilds the price data and publishes the page to GitHub Pages.
+# Runs every day at 01:20 Philippine time, shortly after eShop sales
+# start and end (they change over at 01:00), and on every push to main.
+name: Update prices and publish
+
+on:
+  schedule:
+    - cron: "20 17 * * *" # 17:20 UTC = 01:20 in Manila
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download catalogue and prices
+        run: node eshop-ph.mjs --build
+        env:
+          SCHEDULE: daily
+      - name: Collect site files
+        run: mkdir _site && cp index.html games.json _site/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -130,6 +130,7 @@ export async function buildData() {
   return {
     updated: new Date().toISOString(),
     store: 'PH',
+    schedule: process.env.SCHEDULE || null, // 'daily' when built by the GitHub workflow
     matched: games.filter(g => g.pop != null).length,
     games,
   };
