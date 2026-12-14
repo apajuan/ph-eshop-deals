@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PH eShop deals</title>
-<meta name="claude:search" content="A browser for the Philippine Nintendo eShop catalogue that can filter games by sale and sort them by popularity, discount, price or sale end date. Game cards show the peso price, the sale price, the discount and when the sale ends, in a grid under a blue header with search and filter controls. Similar to a game deals tracker or price comparison list.">
+<meta name="claude:search" content="A browser for the Philippine Nintendo eShop catalogue that can filter games by sale and by price (300, 500 or 1,000 pesos and under) and sort them by popularity, discount, price or sale end date. Game cards show the peso price, the sale price, the discount and when the sale ends, in a grid under a blue header with search and filter controls. Similar to a game deals tracker or price comparison list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -26,13 +26,13 @@ h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:70
 .stats b{display:block;font-size:clamp(24px,3.4vw,34px);line-height:1.1}
 .stats span{font-size:14px;opacity:.85}
 form{position:sticky;top:0;z-index:5;background:var(--band);padding:12px max(4vw,16px);box-shadow:0 6px 16px -12px #0008}
-.controls{display:grid;grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.controls{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;align-items:end}
 .row2{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;color:var(--bandInk)}
 label{display:grid;gap:4px;font-size:13px;color:var(--bandInk)}
 input[type=search],select{font:inherit;font-size:16px;height:44px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:#15161a;width:100%}
 select{padding-right:8px}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
-.seg{display:inline-flex;background:#ffffff26;border-radius:10px;padding:3px}
+.seg{display:inline-flex;flex-wrap:wrap;background:#ffffff26;border-radius:10px;padding:3px}
 .seg button{font:inherit;font-size:15px;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--bandInk);cursor:pointer}
 .seg button[aria-pressed=true]{background:#fff;color:#15161a;font-weight:600}
 .check{display:inline-flex;align-items:center;gap:8px;font-size:15px;min-height:44px;cursor:pointer}
@@ -61,7 +61,7 @@ main{padding:18px max(4vw,16px) 40px}
 .bar i{display:block;height:100%;width:0;background:var(--band)}
 footer{border-top:1px solid var(--line);padding:22px max(4vw,16px) 40px;color:var(--muted);font-size:14px}
 footer p{max-width:75ch;margin:0 0 8px}
-@media(max-width:900px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .q{grid-column:1/-1}}
+@media(max-width:900px){.controls{grid-template-columns:repeat(2,minmax(0,1fr))}.controls .q,.controls .g{grid-column:1/-1}}
 @media(max-width:600px){form{position:static}.grid{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -94,12 +94,7 @@ footer p{max-width:75ch;margin:0 0 8px}
           <option value="0">Any</option><option value="25">25% or more</option><option value="50">50% or more</option><option value="70">70% or more</option><option value="90">90% or more</option>
         </select>
       </label>
-      <label>Max price
-        <select id="max">
-          <option value="">Any</option><option value="0">Free</option><option value="250">₱250</option><option value="500">₱500</option><option value="1000">₱1,000</option><option value="2000">₱2,000</option>
-        </select>
-      </label>
-      <label>Genre<select id="genre"><option value="">All genres</option></select></label>
+      <label class="g">Genre<select id="genre"><option value="">All genres</option></select></label>
     </div>
     <div class="row2">
       <label class="check"><input id="sale" type="checkbox" checked> On sale only</label>
@@ -107,6 +102,12 @@ footer p{max-width:75ch;margin:0 0 8px}
         <button type="button" data-v="" aria-pressed="true">All</button>
         <button type="button" data-v="Switch 2" aria-pressed="false">Switch 2</button>
         <button type="button" data-v="Switch" aria-pressed="false">Switch</button>
+      </div>
+      <div class="seg" id="price" role="group" aria-label="Price">
+        <button type="button" data-v="" aria-pressed="true">Any price</button>
+        <button type="button" data-v="300" aria-pressed="false">₱300 and under</button>
+        <button type="button" data-v="500" aria-pressed="false">₱500 and under</button>
+        <button type="button" data-v="1000" aria-pressed="false">₱1,000 and under</button>
       </div>
       <label class="check"><input id="ranked" type="checkbox"> Only games with a popularity rank</label>
       <button type="button" class="btn" id="reset">Reset filters</button>
@@ -144,6 +145,7 @@ const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 let all = [], shown = PAGE, st = {...DEF};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
+if (!['', '300', '500', '1000'].includes(st.max)) st.max = '';
 
 const fmtDay = d => d.toLocaleDateString('en-PH', {month: 'short', day: 'numeric', timeZone: 'Asia/Manila'});
 function endsText(iso) {
@@ -211,9 +213,10 @@ function render() {
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {} }
 
 function syncControls() {
-  for (const k of ['q', 'sort', 'min', 'max', 'genre']) $(k).value = st[k];
+  for (const k of ['q', 'sort', 'min', 'genre']) $(k).value = st[k];
   $('sale').checked = st.sale; $('ranked').checked = st.ranked;
-  for (const b of $('plat').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === st.plat));
+  for (const [id, k] of [['plat', 'plat'], ['price', 'max']])
+    for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === st[k]));
 }
 
 function update(patch) { Object.assign(st, patch); shown = PAGE; save(); render(); }
@@ -256,10 +259,11 @@ async function load(refresh) {
 $('f').addEventListener('submit', e => e.preventDefault());
 let tq;
 $('q').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => update({q: e.target.value}), 150); });
-for (const k of ['sort', 'min', 'max', 'genre']) $(k).addEventListener('change', e => update({[k]: e.target.value}));
+for (const k of ['sort', 'min', 'genre']) $(k).addEventListener('change', e => update({[k]: e.target.value}));
 $('sale').addEventListener('change', e => update({sale: e.target.checked}));
 $('ranked').addEventListener('change', e => update({ranked: e.target.checked}));
-$('plat').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { update({plat: b.dataset.v}); syncControls(); } });
+for (const [id, k] of [['plat', 'plat'], ['price', 'max']])
+  $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { update({[k]: b.dataset.v}); syncControls(); } });
 $('reset').addEventListener('click', () => { st = {...DEF}; shown = PAGE; save(); syncControls(); render(); });
 $('more').addEventListener('click', () => { shown += PAGE; render(); });
 $('refresh').hidden = !isLocal;
