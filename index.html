@@ -223,7 +223,7 @@ function setup(d) {
   $('genre').insertAdjacentHTML('beforeend', genres.map(g => `<option>${esc(g)}</option>`).join(''));
   if (!genres.includes(st.genre)) st.genre = '';
   const t = new Date(d.updated);
-  $('asof').textContent = `Prices as of ${t.toLocaleString('en-PH', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila'})} (Philippine time).` + (isLocal ? ' The tool refreshes them every 3 hours.' : ' This is a saved snapshot; run the local tool for live prices.');
+  $('asof').textContent = `Prices as of ${t.toLocaleString('en-PH', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila'})} (Philippine time).` + (isLocal ? ' The tool refreshes them every 3 hours.' : ' This page is run and updated manually.');
   syncControls();
   render();
 }
