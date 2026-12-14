@@ -23,7 +23,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      # This repo uses SHA-256 commit IDs, which actions/checkout can't fetch.
+      # A plain clone works, and the repo is public so it needs no token.
+      - name: Check out
+        run: git clone --depth 1 --branch "${GITHUB_REF_NAME}" "https://github.com/${GITHUB_REPOSITORY}" .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
