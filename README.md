@@ -2,7 +2,7 @@
 
 A page for browsing the Philippine Nintendo eShop, with the filters the store leaves out:
 
-- show only games on sale
+- show games on sale, games at their normal price (no discount), or all games
 - sort by popularity, biggest discount, lowest price, sale end date, release date or title
 - one-tap price filters: ₱300 and under, ₱500 and under, ₱1,000 and under
 - filter by minimum discount, genre and platform (Switch or Switch 2)

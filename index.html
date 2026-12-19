@@ -28,6 +28,7 @@ form{position:sticky;top:0;z-index:5;background:var(--band);padding:12px max(4vw
 label{display:grid;gap:4px;font-size:13px;color:var(--bandInk)}
 input[type=search],select{font:inherit;font-size:16px;height:44px;padding:0 12px;border-radius:10px;border:0;background:#fff;color:#15161a;width:100%}
 select{padding-right:8px}
+select:disabled{opacity:.55;cursor:not-allowed}
 input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{outline:3px solid var(--tag);outline-offset:2px}
 .seg{display:inline-flex;flex-wrap:wrap;background:#ffffff26;border-radius:10px;padding:3px}
 .seg button{font:inherit;font-size:15px;min-height:38px;padding:0 14px;border:0;border-radius:8px;background:none;color:var(--bandInk);cursor:pointer}
@@ -93,7 +94,11 @@ footer p{max-width:75ch;margin:0 0 8px}
       <label class="g">Genre<select id="genre"><option value="">All genres</option></select></label>
     </div>
     <div class="row2">
-      <label class="check"><input id="sale" type="checkbox" checked> On sale only</label>
+      <div class="seg" id="sale" role="group" aria-label="Discount">
+        <button type="button" data-v="on" aria-pressed="true">On sale</button>
+        <button type="button" data-v="none" aria-pressed="false">No discount</button>
+        <button type="button" data-v="" aria-pressed="false">All games</button>
+      </div>
       <div class="seg" id="plat" role="group" aria-label="Platform">
         <button type="button" data-v="" aria-pressed="true">All</button>
         <button type="button" data-v="Switch 2" aria-pressed="false">Switch 2</button>
@@ -136,12 +141,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const peso = n => n === 0 ? 'Free' : '₱' + Number(n).toLocaleString('en-PH', {maximumFractionDigits: 0});
 const PAGE = 48;
 const KEY = 'ph-eshop-deals-filters';
-const DEF = {q:'', sort:'pop', min:'0', max:'', genre:'', sale:true, plat:'', ranked:false};
+const DEF = {q:'', sort:'pop', min:'0', max:'', genre:'', sale:'on', plat:'', ranked:false};
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
 
 let all = [], shown = PAGE, st = {...DEF};
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
 if (!['', '300', '500', '1000'].includes(st.max)) st.max = '';
+if (st.sale === false) st.sale = ''; else if (!['on', 'none', ''].includes(st.sale)) st.sale = 'on';
 
 const fmtDay = d => d.toLocaleDateString('en-PH', {month: 'short', day: 'numeric', timeZone: 'Asia/Manila'});
 function endsText(iso) {
@@ -157,9 +163,10 @@ function endsText(iso) {
 function current(g) { return g.sale ?? g.price; }
 
 function filtered() {
-  const q = st.q.trim().toLowerCase(), min = +st.min, max = st.max === '' ? null : +st.max;
+  const q = st.q.trim().toLowerCase(), min = st.sale === 'none' ? 0 : +st.min, max = st.max === '' ? null : +st.max;
   const r = all.filter(g =>
-    (!st.sale || g.sale != null) &&
+    (st.sale !== 'on' || g.sale != null) &&
+    (st.sale !== 'none' || g.sale == null) &&
     (!st.plat || g.platform === st.plat) &&
     (!st.genre || g.genres.includes(st.genre)) &&
     (!st.ranked || g.pop != null) &&
@@ -210,8 +217,9 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {
 
 function syncControls() {
   for (const k of ['q', 'sort', 'min', 'genre']) $(k).value = st[k];
-  $('sale').checked = st.sale; $('ranked').checked = st.ranked;
-  for (const [id, k] of [['plat', 'plat'], ['price', 'max']])
+  $('ranked').checked = st.ranked;
+  $('min').disabled = st.sale === 'none';
+  for (const [id, k] of [['sale', 'sale'], ['plat', 'plat'], ['price', 'max']])
     for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === st[k]));
 }
 
@@ -247,9 +255,8 @@ $('f').addEventListener('submit', e => e.preventDefault());
 let tq;
 $('q').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => update({q: e.target.value}), 150); });
 for (const k of ['sort', 'min', 'genre']) $(k).addEventListener('change', e => update({[k]: e.target.value}));
-$('sale').addEventListener('change', e => update({sale: e.target.checked}));
 $('ranked').addEventListener('change', e => update({ranked: e.target.checked}));
-for (const [id, k] of [['plat', 'plat'], ['price', 'max']])
+for (const [id, k] of [['sale', 'sale'], ['plat', 'plat'], ['price', 'max']])
   $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { update({[k]: b.dataset.v}); syncControls(); } });
 $('reset').addEventListener('click', () => { st = {...DEF}; shown = PAGE; save(); syncControls(); render(); });
 $('more').addEventListener('click', () => { shown += PAGE; render(); });
