@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PH eShop deals</title>
-<meta name="claude:search" content="A browser for the Philippine Nintendo eShop catalogue that can filter games by sale and by price (300, 500 or 1,000 pesos and under) and sort them by popularity, discount, price or sale end date. Game cards show the peso price, the sale price, the discount and when the sale ends, in a grid under a blue header with search and filter controls. Similar to a game deals tracker or price comparison list.">
+<meta name="claude:search" content="A browser for the Philippine Nintendo eShop catalogue, with a switch to the US, Japan and Singapore eShops, that can filter games by sale and by price (300, 500 or 1,000 pesos and under) and sort them by popularity, discount, price or sale end date. Game cards show the price in the store's currency, the sale price, the discount and when the sale ends, in a grid under a blue header with search and filter controls. Similar to a game deals tracker or price comparison list.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -22,6 +22,10 @@ header{background:var(--band);color:var(--bandInk);padding:clamp(24px,4vw,44px) 
 .wrap{max-width:1240px;margin:0 auto}
 h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:700}
 .sub{margin:0;opacity:.9;max-width:60ch}
+.stores{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:16px}
+.lbl{font-size:13px}
+.note{margin:12px 0 0;max-width:75ch;font-size:14px;background:#ffffff1f;border-radius:10px;padding:8px 12px}
+.alt{font-size:13px;color:var(--muted);margin:0}
 form{position:sticky;top:0;z-index:5;background:var(--band);padding:12px max(4vw,16px);box-shadow:0 6px 16px -12px #0008}
 .controls{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr));gap:10px;align-items:end}
 .row2{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;color:var(--bandInk)}
@@ -68,7 +72,17 @@ footer p{max-width:75ch;margin:0 0 8px}
 <header>
   <div class="wrap">
     <h1>PH eShop deals</h1>
-    <p class="sub">Every game in the Philippine Nintendo eShop: on sale only, sorted by popularity, by discount, or by sale end date.</p>
+    <p class="sub" id="sub">Every game in the Philippine Nintendo eShop: on sale only, sorted by popularity, by discount, or by sale end date.</p>
+    <div class="stores">
+      <span class="lbl" id="storeLbl">eShop</span>
+      <div class="seg" id="store" role="group" aria-labelledby="storeLbl">
+        <button type="button" data-v="ph" aria-pressed="true">Philippines</button>
+        <button type="button" data-v="us" aria-pressed="false">US</button>
+        <button type="button" data-v="jp" aria-pressed="false">Japan</button>
+        <button type="button" data-v="sg" aria-pressed="false">Singapore</button>
+      </div>
+    </div>
+    <p class="note" id="note" hidden></p>
   </div>
 </header>
 
@@ -104,12 +118,7 @@ footer p{max-width:75ch;margin:0 0 8px}
         <button type="button" data-v="Switch 2" aria-pressed="false">Switch 2</button>
         <button type="button" data-v="Switch" aria-pressed="false">Switch</button>
       </div>
-      <div class="seg" id="price" role="group" aria-label="Price">
-        <button type="button" data-v="" aria-pressed="true">Any price</button>
-        <button type="button" data-v="300" aria-pressed="false">₱300 and under</button>
-        <button type="button" data-v="500" aria-pressed="false">₱500 and under</button>
-        <button type="button" data-v="1000" aria-pressed="false">₱1,000 and under</button>
-      </div>
+      <div class="seg" id="price" role="group" aria-label="Price"></div>
       <label class="check"><input id="ranked" type="checkbox"> Only games with a popularity rank</label>
       <button type="button" class="btn" id="reset">Reset filters</button>
       <button type="button" class="btn" id="refresh" hidden>Refresh prices</button>
@@ -128,8 +137,8 @@ footer p{max-width:75ch;margin:0 0 8px}
 <footer>
   <div class="wrap">
     <p id="asof"></p>
-    <p>Prices and sale dates come from the game list that Nintendo's Philippine website uses. Sale end times are Philippine time.</p>
-    <p>Popularity uses download rankings from Nintendo's European store, because the Philippine store doesn't share its own. #1 is the most downloaded. Games without a ranking are listed last.</p>
+    <p id="src"></p>
+    <p id="popnote"></p>
     <p>Unofficial tool, not made by Nintendo.</p>
   </div>
 </footer>
@@ -138,17 +147,47 @@ footer p{max-width:75ch;margin:0 0 8px}
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const peso = n => n === 0 ? 'Free' : '₱' + Number(n).toLocaleString('en-PH', {maximumFractionDigits: 0});
 const PAGE = 48;
-const KEY = 'ph-eshop-deals-filters';
+const KEY = 'ph-eshop-deals-filters', STORE_KEY = 'ph-eshop-deals-store';
 const DEF = {q:'', sort:'pop', min:'0', max:'', genre:'', sale:'on', plat:'', ranked:false};
 const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+const ASIA_IMG = g => `https://img-eshop.cdn.nintendo.net/i/${g.img}.jpg?w=416&h=234`;
+const EU_POP = name => `Popularity uses download rankings from Nintendo's European store, because the ${name} store doesn't share its own. #1 is the most downloaded. Games without a ranking are listed last.`;
 
-let all = [], shown = PAGE, st = {...DEF};
+// Each store's currency, price buttons, links and notes.
+const STORES = {
+  ph: {name: 'Philippine', sym: '₱', dec: 0, caps: [300, 500, 1000],
+    link: g => `https://ec.nintendo.com/PH/en/titles/${g.id}`, img: ASIA_IMG,
+    src: "the game list that Nintendo's Philippine website uses", pop: EU_POP('Philippine'), note: ''},
+  us: {name: 'US', sym: '$', dec: 2, caps: [5, 10, 20],
+    link: g => g.url ? `https://www.nintendo.com${g.url}` : `https://ec.nintendo.com/US/en/titles/${g.id}`,
+    img: g => `https://assets.nintendo.com/image/upload/ar_16:9,c_lpad,w_416/b_white/f_auto/q_auto/${g.img}`,
+    src: "the search index behind Nintendo's US online store",
+    pop: "Popularity is the US store's own ranking. #1 is the most popular. Games without a ranking are listed last.",
+    note: 'Prices are in US dollars. Cards issued in the Philippines are declined on US accounts, so pay with US eShop gift cards.'},
+  jp: {name: 'Japanese', sym: '¥', dec: 0, caps: [500, 1000, 2000],
+    link: g => `https://ec.nintendo.com/JP/ja/titles/${g.id}`, img: ASIA_IMG,
+    src: "the game list that Nintendo's Japanese website uses. English titles come from the Singapore or European store where one exists", pop: EU_POP('Japanese'),
+    note: 'Prices are in yen. Since March 2025 the Japan store takes only cards issued in Japan, so pay with Japanese eShop gift cards. Many games are in Japanese only.'},
+  sg: {name: 'Singapore', sym: 'S$', dec: 2, caps: [5, 10, 20],
+    link: g => `https://ec.nintendo.com/SG/en/titles/${g.id}`, img: ASIA_IMG,
+    src: "the game list that Nintendo's Singapore website uses", pop: EU_POP('Singapore'),
+    note: 'Prices are in Singapore dollars. Cards issued outside Singapore may be declined, so Singapore eShop gift cards are the safe way to pay.'},
+};
+
+let all = [], shown = PAGE, st = {...DEF}, store = 'ph', S = STORES.ph, loadId = 0;
+const cache = new Map();
 try { Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch {}
-if (!['', '300', '500', '1000'].includes(st.max)) st.max = '';
 if (st.sale === false) st.sale = ''; else if (!['on', 'none', ''].includes(st.sale)) st.sale = 'on';
+{
+  let saved = null; try { saved = localStorage.getItem(STORE_KEY); } catch {}
+  const asked = new URLSearchParams(location.search).get('store');
+  store = [asked, saved].find(s => s && STORES[s]) || 'ph';
+  S = STORES[store];
+}
+if (!['', ...S.caps.map(String)].includes(st.max)) st.max = '';
 
+const money = n => n === 0 ? 'Free' : S.sym + Number(n).toLocaleString('en-US', {minimumFractionDigits: S.dec, maximumFractionDigits: S.dec});
 const fmtDay = d => d.toLocaleDateString('en-PH', {month: 'short', day: 'numeric', timeZone: 'Asia/Manila'});
 function endsText(iso) {
   if (!iso) return ['', false];
@@ -172,7 +211,7 @@ function filtered() {
     (!st.ranked || g.pop != null) &&
     (g.off >= min) &&
     (max == null || current(g) <= max) &&
-    (!q || g.title.toLowerCase().includes(q) || g.maker.toLowerCase().includes(q)));
+    (!q || g.title.toLowerCase().includes(q) || g.maker.toLowerCase().includes(q) || (g.alt && g.alt.toLowerCase().includes(q))));
   const big = 1e12, by = {
     pop: (a, b) => (a.pop ?? big) - (b.pop ?? big),
     off: (a, b) => b.off - a.off || (a.pop ?? big) - (b.pop ?? big),
@@ -188,18 +227,19 @@ function card(g) {
   const c = g.colors.length ? g.colors : ['5b5f6b', '2c2e36'];
   const bg = `linear-gradient(135deg,#${c[0]},#${c[1] || c[0]})`;
   const [ends, soon] = endsText(g.saleEnd);
-  const img = g.img ? `<img src="https://img-eshop.cdn.nintendo.net/i/${esc(g.img)}.jpg?w=416&h=234" alt="" loading="lazy" onerror="this.remove()">` : '';
+  const img = g.img ? `<img src="${esc(S.img(g))}" alt="" loading="lazy" onerror="this.remove()">` : '';
   const meta = [g.platform, g.genres.slice(0, 2).join(', '), g.preorder ? 'Pre-order' : ''].filter(Boolean).join(' · ');
-  return `<a class="card" href="https://ec.nintendo.com/PH/en/titles/${esc(g.id)}" target="_blank" rel="noopener">
+  return `<a class="card" href="${esc(S.link(g))}" target="_blank" rel="noopener">
     <div class="art" style="background:${esc(bg)}">${esc(g.title)}${img}
       ${g.off ? `<span class="off">−${g.off}%</span>` : ''}
       ${g.pop ? `<span class="pop">#${g.pop.toLocaleString()} popular</span>` : ''}
     </div>
     <div class="body">
       <p class="title">${esc(g.title)}</p>
+      ${g.alt ? `<p class="alt" lang="ja">${esc(g.alt)}</p>` : ''}
       <p class="meta">${esc(meta)}</p>
       <p class="meta">${esc(g.maker)}</p>
-      <div class="price"><span class="now">${peso(current(g))}</span>${g.sale != null ? `<span class="was">${peso(g.price)}</span>` : ''}</div>
+      <div class="price"><span class="now">${money(current(g))}</span>${g.sale != null ? `<span class="was">${money(g.price)}</span>` : ''}</div>
       ${ends ? `<p class="ends${soon ? ' soon' : ''}">${esc(ends)}</p>` : ''}
     </div></a>`;
 }
@@ -219,15 +259,29 @@ function syncControls() {
   for (const k of ['q', 'sort', 'min', 'genre']) $(k).value = st[k];
   $('ranked').checked = st.ranked;
   $('min').disabled = st.sale === 'none';
-  for (const [id, k] of [['sale', 'sale'], ['plat', 'plat'], ['price', 'max']])
-    for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === st[k]));
+  for (const [id, v] of [['sale', st.sale], ['plat', st.plat], ['price', st.max], ['store', store]])
+    for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === v));
 }
 
 function update(patch) { Object.assign(st, patch); shown = PAGE; save(); render(); }
 
+// Text and price buttons that depend on the store.
+function showStore() {
+  $('sub').textContent = `Every game in the ${S.name} Nintendo eShop: on sale only, sorted by popularity, by discount, or by sale end date.`;
+  $('note').textContent = S.note; $('note').hidden = !S.note;
+  $('price').innerHTML = `<button type="button" data-v="">Any price</button>` +
+    S.caps.map(c => `<button type="button" data-v="${c}">${S.sym}${c.toLocaleString('en-US')} and under</button>`).join('');
+  $('src').textContent = `Prices and sale dates come from ${S.src}. Sale end times are Philippine time.`;
+  $('popnote').textContent = S.pop;
+  $('asof').textContent = '';
+  $('count').textContent = '';
+  syncControls();
+}
+
 function setup(d) {
   all = d.games;
   const genres = [...new Set(all.flatMap(g => g.genres))].sort();
+  $('genre').length = 1;
   $('genre').insertAdjacentHTML('beforeend', genres.map(g => `<option>${esc(g)}</option>`).join(''));
   if (!genres.includes(st.genre)) st.genre = '';
   const t = new Date(d.updated);
@@ -236,9 +290,9 @@ function setup(d) {
   render();
 }
 
-async function load(refresh) {
-  const res = await fetch('games.json' + (refresh ? '?refresh=1' : ''), {cache: 'no-store'});
-  if (!res.ok) throw new Error(await res.text());
+async function load(s, refresh) {
+  const res = await fetch(`games-${s}.json` + (refresh ? '?refresh=1' : ''), {cache: 'no-store'});
+  if (!res.ok) throw new Error(isLocal ? await res.text() : `The ${S.name} store's prices aren't available right now (HTTP ${res.status}).`);
   const total = +res.headers.get('Content-Length') || 0, reader = res.body.getReader(), parts = [];
   let got = 0;
   for (;;) {
@@ -251,6 +305,37 @@ async function load(refresh) {
   return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
 }
 
+// Show a store: from memory if it was loaded before, otherwise download it.
+// A newer switch wins over a download that is still running.
+async function openStore(s, refresh = false) {
+  const id = ++loadId;
+  if (!refresh && cache.has(s)) { setup(cache.get(s)); return; }
+  if (!refresh) {
+    all = []; $('more').hidden = true;
+    $('list').innerHTML = `<div class="loading">Loading games…<div class="bar"><i id="prog"></i></div><p id="bytes"></p>` +
+      (isLocal ? '<p>The first load of a store can take a minute or two.</p>' : '') + '</div>';
+  }
+  const d = await load(s, refresh);
+  cache.set(s, d);
+  if (id === loadId) setup(d);
+}
+
+function switchStore(s) {
+  if (!STORES[s] || s === store) return;
+  store = s; S = STORES[s];
+  st.max = ''; shown = PAGE; save();
+  try { localStorage.setItem(STORE_KEY, s); } catch {}
+  const u = new URL(location.href);
+  if (s === 'ph') u.searchParams.delete('store'); else u.searchParams.set('store', s);
+  history.replaceState(null, '', u);
+  showStore();
+  openStore(s).catch(failed);
+}
+
+function failed(err) {
+  $('list').innerHTML = `<div class="empty">Couldn't load the game list. ${esc(err.message)}</div>`;
+}
+
 $('f').addEventListener('submit', e => e.preventDefault());
 let tq;
 $('q').addEventListener('input', e => { clearTimeout(tq); tq = setTimeout(() => update({q: e.target.value}), 150); });
@@ -258,19 +343,19 @@ for (const k of ['sort', 'min', 'genre']) $(k).addEventListener('change', e => u
 $('ranked').addEventListener('change', e => update({ranked: e.target.checked}));
 for (const [id, k] of [['sale', 'sale'], ['plat', 'plat'], ['price', 'max']])
   $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (b) { update({[k]: b.dataset.v}); syncControls(); } });
+$('store').addEventListener('click', e => { const b = e.target.closest('button'); if (b) switchStore(b.dataset.v); });
 $('reset').addEventListener('click', () => { st = {...DEF}; shown = PAGE; save(); syncControls(); render(); });
 $('more').addEventListener('click', () => { shown += PAGE; render(); });
 $('refresh').hidden = !isLocal;
 $('refresh').addEventListener('click', async () => {
   const b = $('refresh'); b.disabled = true; b.textContent = 'Refreshing…';
-  try { const d = await load(true); $('genre').length = 1; setup(d); b.textContent = 'Refresh prices'; }
+  try { await openStore(store, true); b.textContent = 'Refresh prices'; }
   catch (err) { b.textContent = 'Refresh failed'; console.error(err); }
   finally { b.disabled = false; }
 });
 
-load(false).then(setup).catch(err => {
-  $('list').innerHTML = `<div class="empty">Couldn't load the game list. ${esc(err.message)}</div>`;
-});
+showStore();
+openStore(store).catch(failed);
 }
 </script>
 </body>

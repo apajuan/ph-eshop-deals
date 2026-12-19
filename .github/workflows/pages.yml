@@ -1,6 +1,7 @@
-# Rebuilds the price data and publishes the page to GitHub Pages.
-# Runs every day at 01:20 Philippine time, shortly after eShop sales
-# start and end (they change over at 01:00), and on every push to main.
+# Rebuilds the price data for every store (PH, US, JP, SG) and publishes
+# the page to GitHub Pages. Runs every day at 01:20 Philippine time, after
+# PH and SG sales start and end (midnight Philippine time) and JP's (23:00),
+# and on every push to main.
 name: Update prices and publish
 
 on:
@@ -30,12 +31,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Download catalogue and prices
+      - name: Download catalogues and prices
         run: node eshop-ph.mjs --build
         env:
           SCHEDULE: daily
       - name: Collect site files
-        run: mkdir _site && cp index.html games.json _site/
+        run: mkdir _site && cp index.html games-*.json _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
